@@ -108,7 +108,10 @@ function App() {
                 <h2>Przeglądanie i wyszukiwanie zdjęć</h2>
 
                 <div className="wyszukiwarka">
-                    <input type="text" placeholder="Słowo kluczowe w opisie..." />
+                    <input
+                        type="text"
+                        placeholder="Słowo kluczowe w opisie..."
+                    />
                     <input type="date" /> do <input type="date" />
                     <select>
                         <option>Wszystkie kategorie</option>
@@ -138,7 +141,10 @@ function App() {
             {aktywnyEkran === "dodaj" && (
                 <div className="sekcja">
                     <h2>Dodaj nowe zdjęcie do archiwum</h2>
-                    <form className="formularz" onSubmit={(e) => e.preventDefault()}>
+                    <form
+                        className="formularz"
+                        onSubmit={(e) => e.preventDefault()}
+                    >
                         <label>
                             Plik zdjęcia: <input type="file" />
                         </label>

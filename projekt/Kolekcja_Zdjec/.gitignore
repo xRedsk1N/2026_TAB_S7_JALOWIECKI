@@ -7,10 +7,18 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# React
 node_modules
 dist
 dist-ssr
 *.local
+
+# Python / Django
+venv/
+__pycache__/
+*.pyc
+.env
+db.sqlite3
 
 # Editor directories and files
 .vscode/*
@@ -22,3 +30,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+
+.env
