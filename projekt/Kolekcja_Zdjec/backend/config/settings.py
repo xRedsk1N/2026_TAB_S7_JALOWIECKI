@@ -13,6 +13,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 import os
 from pathlib import Path
 from dotenv import load_dotenv
+from botocore.config import Config
 
 load_dotenv()
 
@@ -157,9 +158,14 @@ STORAGES = {
             "endpoint_url": os.environ.get("R2_ENDPOINT_URL"),
             "region_name": "auto",
             "signature_version": "s3v4",
+            "addressing_style": "path",
             "custom_domain": os.environ.get("R2_PUBLIC_DOMAIN"),
             "querystring_auth": False, 
             "file_overwrite": False,
+            "client_config": Config(
+                request_checksum_calculation="when_required",
+                response_checksum_validation="when_required",
+            ),
         },
     },
     "staticfiles": {
