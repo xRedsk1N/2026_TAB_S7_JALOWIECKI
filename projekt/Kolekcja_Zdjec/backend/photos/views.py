@@ -1,11 +1,15 @@
 from django.shortcuts import render
 
 from rest_framework import generics
-from rest_framework.parsers import MultiPartParser, FormParser
-from .models import Photo
-from .serializers import PhotoSerializer
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
+from .models import Zdjecie, Kategoria
+from .serializers import ZdjecieSerializer, KategoriaSerializer
 
-class PhotoListCreateView(generics.ListCreateAPIView):
-    queryset = Photo.objects.all()
-    serializer_class = PhotoSerializer
-    parser_classes = (MultiPartParser, FormParser)
+class ZdjecieListCreateView(generics.ListCreateAPIView):
+    queryset = Zdjecie.objects.all()
+    serializer_class = ZdjecieSerializer
+    parser_classes = (MultiPartParser, FormParser, JSONParser)
+
+class KategoriaListCreateView(generics.ListCreateAPIView):
+    queryset = Kategoria.objects.all()
+    serializer_class = KategoriaSerializer

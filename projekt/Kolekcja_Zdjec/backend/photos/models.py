@@ -1,25 +1,58 @@
+# This is an auto-generated Django model module.
+# You'll have to do the following manually to clean this up:
+#   * Rearrange models' order
+#   * Make sure each model has one field with primary_key=True
+#   * Make sure each ForeignKey and OneToOneField has `on_delete` set to the desired behavior
+#   * Remove `managed = False` lines if you wish to allow Django to create, modify, and delete the table
+# Feel free to rename the models, but don't rename db_table values or field names.
 from django.db import models
+from django.contrib.auth.models import User
 from PIL import Image
 import os
 
-class Photo(models.Model):
-    nazwa = models.CharField(max_length=200, blank=True)
-    opis = models.TextField(blank=True)
-    image = models.ImageField(upload_to='uploads/')
-    rozmiar = models.CharField(max_length=50, blank=True) 
-    rozdzielczosc = models.CharField(max_length=50, blank=True)
-    data_wykonania = models.DateField(null=True, blank=True)
-    format = models.CharField(max_length=20, blank=True) 
-    kategoria = models.CharField(max_length=100, blank=True)
-    uploaded_at = models.DateTimeField(auto_now_add=True)
+class Nosnik(models.Model):
+    typ_nosnika = models.CharField(max_length=100)
+    pojemnosc_mb = models.IntegerField()
+
+    class Meta:
+        managed = False
+        db_table = 'nosnik'
+
+
+class Kategoria(models.Model):
+    nazwa = models.CharField(max_length=100)
+    id_kat_nadrz = models.ForeignKey('self', models.DB_CASCADE, db_column='id_kat_nadrz', blank=True, null=True)
+
+    def __str__(self):
+        return f"{self.id_kat_nadrz.nazwa} -> {self.nazwa}" if self.id_kat_nadrz else self.nazwa
+
+    class Meta:
+        managed = False
+        db_table = 'kategoria'
+
+
+class Zdjecie(models.Model):
+    nazwa_pliku = models.CharField(max_length=200)
+    opis = models.TextField(blank=True, null=True)
+    image =models.ImageField(upload_to='uploads/')
+    miniatura = models.ImageField(upload_to='thumbnails/', blank=True, null=True)
+    rozmiar = models.IntegerField(blank=True, null=True)
+    rozdzielczosc = models.CharField(max_length=50, blank=True, null=True)
+    data_wykonania = models.DateField(blank=True, null=True)
+    format = models.CharField(max_length=20, blank=True, null=True)
+    uzytkownik = models.ForeignKey(User, models.DB_CASCADE, blank=True, null=True)
+    nosnik = models.ForeignKey(Nosnik, models.DB_SET_NULL, blank=True, null=True)
+
+    def __str__(self):
+            return f"{self.nazwa_pliku}{self.format}"
 
     def save(self, *args, **kwargs):
         if self.image and not self.rozmiar:
             name, ext = os.path.splitext(self.image.name)
-            if not self.nazwa:
-                self.nazwa = name
+            if not self.nazwa_pliku:
+                self.nazwa_pliku = name
             self.format = ext.lower()
-            self.rozmiar = str(round(self.image.size / 1024))  # przeliczenie bajtów na KB
+            self.rozmiar = round(self.image.size / 1024)  # przeliczenie bajtów na KB
             
             try:
                 img = Image.open(self.image)
@@ -28,3 +61,37 @@ class Photo(models.Model):
                 pass
 
         super().save(*args, **kwargs)
+        
+
+    class Meta:
+        managed = False
+        db_table = 'zdjecie'
+
+
+class ZdjecieKategoria(models.Model):
+    zdjecie = models.ForeignKey(Zdjecie, models.DB_CASCADE, blank=True, null=True)
+    kategoria = models.ForeignKey(Kategoria, models.DB_CASCADE, blank=True, null=True)
+
+    class Meta:
+        managed = False
+        db_table = 'zdjecie_kategoria'
+        unique_together = (('zdjecie', 'kategoria'),)
+
+
+class Album(models.Model):
+    nazwa = models.CharField(max_length=150)
+    uzytkownik = models.ForeignKey(User, models.DB_CASCADE, blank=True, null=True)
+
+    class Meta:
+        managed = False
+        db_table = 'album'
+
+
+class AlbumZdjecie(models.Model):
+    album = models.ForeignKey(Album, models.DB_CASCADE, blank=True, null=True)
+    zdjecie = models.ForeignKey(Zdjecie, models.DB_CASCADE, blank=True, null=True)
+
+    class Meta:
+        managed = False
+        db_table = 'album_zdjecie'
+        unique_together = (('album', 'zdjecie'),)

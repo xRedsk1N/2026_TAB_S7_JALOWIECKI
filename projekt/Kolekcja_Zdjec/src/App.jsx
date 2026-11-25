@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import "./App.css";
 
 function App() {
@@ -7,28 +7,76 @@ function App() {
     const [haslo, setHaslo] = useState("");
     const [aktywnyEkran, setAktywnyEkran] = useState("dodaj");
 
-    const przykladoweZdjecia = [
-        {
-            id: 1,
-            nazwa: "wakacje_01",
-            opis: "Zachód słońca nad morzem",
-            rozmiar: "4200",
-            rozdzielczosc: "1920x1080",
-            dataWykonania: "2026-07-15",
-            format: ".png",
-            miniatura: "/spring.png",
-        },
-        {
-            id: 2,
-            nazwa: "ptak",
-            opis: "ptak na dworze tak o",
-            rozmiar: "6700",
-            rozdzielczosc: "1080x1080",
-            dataWykonania: "2026-07-17",
-            format: ".png",
-            miniatura: "/wafle.png",
-        },
-    ];
+    const [zdjecia, setZdjecia] = useState([]);
+    const [kategorie, setKategorie] = useState([]);
+    const [plik, setPlik] = useState(null);
+    const [opis, setOpis] = useState("");
+    const [dataWykonania, setDataWykonania] = useState("");
+    const [rozdzielczosc, setRozdzielczosc] = useState("");
+    const [wybraneKategorie, setWybraneKategorie] = useState([]);
+
+    const pobierzDane = async () => {
+        try {
+            const resZdjecia = await fetch("http://localhost:8000/api/photos/");
+            const daneZdjecia = await resZdjecia.json();
+            setZdjecia(daneZdjecia);
+
+            const resKat = await fetch("http://localhost:8000/api/kategorie/");
+            if (resKat.ok) {
+                const daneKat = await resKat.json();
+                setKategorie(daneKat);
+            }
+        } catch (err) {
+            console.error("Błąd połączenia z API:", err);
+        }
+    };
+
+    useEffect(() => {
+        if (czyZalogowany) {
+            pobierzDane();
+        }
+    }, [czyZalogowany]);
+
+    const obsluzDodawanieZdjecia = async (e) => {
+        e.preventDefault();
+        if (!plik) {
+            alert("Wybierz plik zdjęcia!");
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append("image", plik);
+        formData.append("nazwa_pliku", plik.name.split(".")[0]);
+        formData.append("opis", opis);
+        if (dataWykonania) formData.append("data_wykonania", dataWykonania);
+        if (rozdzielczosc) formData.append("rozdzielczosc", rozdzielczosc);
+
+        wybraneKategorie.forEach((katId) => {
+            formData.append("kategorie", katId);
+        });
+
+        try {
+            const response = await fetch("http://localhost:8000/api/photos/", {
+                method: "POST",
+                body: formData,
+            });
+
+            if (response.ok) {
+                setPlik(null);
+                setOpis("");
+                setDataWykonania("");
+                setRozdzielczosc("");
+                setWybraneKategorie([]);
+                e.target.reset();
+                pobierzDane();
+            } else {
+                const blad = await response.json();
+                alert("Błąd zapisu: " + JSON.stringify(blad));
+            }
+        } catch (err) {
+            console.error("Błąd wysyłania:", err);
+        }
+    };
 
     const obsluzLogowanie = (e) => {
         e.preventDefault();
@@ -114,24 +162,38 @@ function App() {
                     />
                     <input type="date" /> do <input type="date" />
                     <select>
-                        <option>Wszystkie kategorie</option>
+                        {/* <option>Wszystkie kategorie</option> */}
+                        <option value="">Wszystkie kategorie</option>
+                        {kategorie.map((kat) => (
+                            <option key={kat.id} value={kat.id}>
+                                {kat.nadrzedna_nazwa
+                                    ? `${kat.nadrzedna_nazwa} → ${kat.nazwa}`
+                                    : kat.nazwa}
+                            </option>
+                        ))}
                     </select>
                     <button>Filtruj</button>
                 </div>
 
                 <div className="galeria">
-                    {przykladoweZdjecia.map((zdj) => (
+                    {zdjecia.map((zdj) => (
                         <div key={zdj.id} className="karta">
-                            <img src={zdj.miniatura} alt={zdj.nazwa} />
+                            <img src={zdj.image} alt={zdj.nazwa_pliku} />
                             <h4>
-                                {zdj.nazwa}
+                                {zdj.nazwa_pliku}
                                 {zdj.format}
                             </h4>
                             <p className="info">
-                                {zdj.dataWykonania} | {zdj.rozdzielczosc} |{" "}
+                                {zdj.data_wykonania} | {zdj.rozdzielczosc} |{" "}
                                 {zdj.rozmiar} KB
                             </p>
                             <p>{zdj.opis}</p>
+                            <p className="info">
+                                Kategorie:{" "}
+                                {zdj.przypisane_kategorie
+                                    .map((k) => k.nazwa)
+                                    .join(", ")}
+                            </p>
                         </div>
                     ))}
                 </div>
@@ -143,19 +205,55 @@ function App() {
                     <h2>Dodaj nowe zdjęcie do archiwum</h2>
                     <form
                         className="formularz"
-                        onSubmit={(e) => e.preventDefault()}
+                        onSubmit={obsluzDodawanieZdjecia}
                     >
                         <label>
-                            Plik zdjęcia: <input type="file" />
+                            Plik zdjęcia:{" "}
+                            <input
+                                type="file"
+                                accept="image/*"
+                                onChange={(e) => setPlik(e.target.files[0])}
+                            />
                         </label>
-                        <input type="text" placeholder="Opis słowny zdjęcia" />
-                        <input type="date" />
                         <input
                             type="text"
-                            placeholder="Rozdzielczość (np. 1920x1080)"
+                            placeholder="Opis słowny zdjęcia"
+                            value={opis}
+                            onChange={(e) => setOpis(e.target.value)}
                         />
-                        <select>
-                            <option>Wybierz kategorię...</option>
+                        <input
+                            type="date"
+                            value={dataWykonania}
+                            onChange={(e) => setDataWykonania(e.target.value)}
+                        />
+                        {/* <input
+                            type="text"
+                            placeholder="Rozdzielczość"
+                            value={rozdzielczosc}
+                            onChange={(e) => setRozdzielczosc(e.target.value)}
+                        /> */}
+                        <label>
+                            Kategorie (przytrzymaj Ctrl, aby wybrać kilka):
+                        </label>
+                        <select
+                            multiple
+                            value={wybraneKategorie}
+                            onChange={(e) =>
+                                setWybraneKategorie(
+                                    Array.from(
+                                        e.target.selectedOptions,
+                                        (opt) => opt.value,
+                                    ),
+                                )
+                            }
+                        >
+                            {kategorie.map((kat) => (
+                                <option key={kat.id} value={kat.id}>
+                                    {kat.nadrzedna_nazwa
+                                        ? `${kat.nadrzedna_nazwa} → ${kat.nazwa}`
+                                        : kat.nazwa}
+                                </option>
+                            ))}
                         </select>
                         <button type="submit">Zapisz zdjęcie</button>
                     </form>
@@ -186,12 +284,12 @@ function App() {
                             </tr>
                         </thead>
                         <tbody>
-                            {przykladoweZdjecia.map((zdj) => (
+                            {zdjecia.map((zdj) => (
                                 <tr key={zdj.id}>
-                                    <td>{zdj.nazwa}</td>
+                                    <td>{zdj.nazwa_pliku}</td>
                                     <td>{zdj.format}</td>
                                     <td>{zdj.rozdzielczosc}</td>
-                                    <td>{zdj.dataWykonania}</td>
+                                    <td>{zdj.data_wykonania}</td>
                                     <td>{zdj.rozmiar} KB</td>
                                     <td>{zdj.opis}</td>
                                 </tr>
