@@ -15,7 +15,7 @@ class ZdjecieSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'nazwa_pliku', 'opis', 'image', 'miniatura',
             'rozmiar', 'rozdzielczosc', 'data_wykonania', 'format',
-            'nosnik', 'kategorie', 'przypisane_kategorie'
+            'uzytkownik', 'nosnik', 'kategorie', 'przypisane_kategorie'
         ]
 
     def validate_image(self, value):

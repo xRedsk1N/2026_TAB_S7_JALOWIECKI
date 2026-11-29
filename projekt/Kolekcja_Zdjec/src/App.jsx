@@ -7,6 +7,7 @@ function App() {
     const [haslo, setHaslo] = useState("");
     const [aktywnyEkran, setAktywnyEkran] = useState("dodaj");
 
+    const [userId, setUserId] = useState(null);
     const [zdjecia, setZdjecia] = useState([]);
     const [kategorie, setKategorie] = useState([]);
     const [plik, setPlik] = useState(null);
@@ -16,8 +17,11 @@ function App() {
     const [wybraneKategorie, setWybraneKategorie] = useState([]);
 
     const pobierzDane = async () => {
+        if (!userId) return;
         try {
-            const resZdjecia = await fetch("http://localhost:8000/api/photos/");
+            const resZdjecia = await fetch(
+                "http://localhost:8000/api/photos/?uzytkownik=" + userId,
+            );
             const daneZdjecia = await resZdjecia.json();
             setZdjecia(daneZdjecia);
 
@@ -32,10 +36,10 @@ function App() {
     };
 
     useEffect(() => {
-        if (czyZalogowany) {
+        if (czyZalogowany && userId) {
             pobierzDane();
         }
-    }, [czyZalogowany]);
+    }, [czyZalogowany, userId]);
 
     const obsluzDodawanieZdjecia = async (e) => {
         e.preventDefault();
@@ -48,6 +52,7 @@ function App() {
         formData.append("image", plik);
         formData.append("nazwa_pliku", plik.name.split(".")[0]);
         formData.append("opis", opis);
+        formData.append("uzytkownik", userId);
         if (dataWykonania) formData.append("data_wykonania", dataWykonania);
         if (rozdzielczosc) formData.append("rozdzielczosc", rozdzielczosc);
 
@@ -78,13 +83,60 @@ function App() {
         }
     };
 
-    const obsluzLogowanie = (e) => {
+    const obsluzLogowanie = async (e) => {
         e.preventDefault();
-        if (loginUzytkownika.trim() === "") {
-            alert("Wpisz dowolny login, aby przetestować!");
+        if (!loginUzytkownika.trim() || !haslo.trim()) {
+            alert("Wpisz login i hasło!");
             return;
         }
-        setCzyZalogowany(true);
+
+        try {
+            const res = await fetch("http://localhost:8000/api/logowanie/", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    username: loginUzytkownika,
+                    password: haslo,
+                }),
+            });
+            const data = await res.json();
+
+            if (res.ok) {
+                setUserId(data.id);
+                setCzyZalogowany(true);
+            } else {
+                alert(data.error || "Błąd logowania");
+            }
+        } catch (err) {
+            console.error("Błąd logowania:", err);
+        }
+    };
+
+    const obsluzRejestracje = async () => {
+        if (!loginUzytkownika.trim() || !haslo.trim()) {
+            alert("Wpisz login i hasło do rejestracji!");
+            return;
+        }
+
+        try {
+            const res = await fetch("http://localhost:8000/api/rejestracja/", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    username: loginUzytkownika,
+                    password: haslo,
+                }),
+            });
+            const data = await res.json();
+
+            if (res.ok) {
+                alert("Konto utworzone! Możesz się teraz zalogować.");
+            } else {
+                alert(data.error || "Błąd rejestracji");
+            }
+        } catch (err) {
+            console.error("Błąd rejestracji:", err);
+        }
     };
 
     if (!czyZalogowany) {
@@ -110,6 +162,13 @@ function App() {
                     />
 
                     <button type="submit">Zaloguj się</button>
+                    <button
+                        type="button"
+                        onClick={obsluzRejestracje}
+                        style={{ marginTop: "8px" }}
+                    >
+                        Zarejestruj się
+                    </button>
                 </form>
             </div>
         );
@@ -123,7 +182,14 @@ function App() {
                     <span>
                         Zalogowany jako: <strong>{loginUzytkownika}</strong>
                     </span>
-                    <button onClick={() => setCzyZalogowany(false)}>
+                    <button
+                        onClick={() => {
+                            setCzyZalogowany(false);
+                            setUserId(null);
+                            setHaslo("");
+                            setZdjecia([]);
+                        }}
+                    >
                         Wyloguj
                     </button>
                 </div>
