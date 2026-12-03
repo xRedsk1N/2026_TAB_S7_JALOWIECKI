@@ -23,8 +23,30 @@ class Kategoria(models.Model):
     nazwa = models.CharField(max_length=100)
     id_kat_nadrz = models.ForeignKey('self', models.DB_CASCADE, db_column='id_kat_nadrz', blank=True, null=True)
 
+    def pelna_sciezka(self):
+        sciezka = [self.nazwa]
+        obecna = self.id_kat_nadrz
+        odwiedzone = {self.id}
+        while obecna and obecna.id not in odwiedzone:
+            sciezka.append(obecna.nazwa)
+            odwiedzone.add(obecna.id)
+            obecna = obecna.id_kat_nadrz
+        return " -> ".join(reversed(sciezka))
+
+    def pobierz_id_z_potomkami(self):
+        wynik = {self.id}
+        do_sprawdzenia = [self.id]
+        while do_sprawdzenia:
+            obecne_id = do_sprawdzenia.pop()
+            dzieci_ids = Kategoria.objects.filter(id_kat_nadrz_id=obecne_id).values_list('id', flat=True)
+            for dziecko_id in dzieci_ids:
+                if dziecko_id not in wynik:
+                    wynik.add(dziecko_id)
+                    do_sprawdzenia.append(dziecko_id)
+        return list(wynik)
+
     def __str__(self):
-        return f"{self.id_kat_nadrz.nazwa} -> {self.nazwa}" if self.id_kat_nadrz else self.nazwa
+        return self.pelna_sciezka()
 
     class Meta:
         managed = False

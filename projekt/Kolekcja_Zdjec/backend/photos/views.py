@@ -1,6 +1,7 @@
 from django.shortcuts import render
 from django.contrib.auth.models import User
 from django.contrib.auth import authenticate
+from django.db.models import Q
 
 from rest_framework import generics, status
 from rest_framework.views import APIView
@@ -11,16 +12,32 @@ from .models import Zdjecie, Kategoria
 from .serializers import ZdjecieSerializer, KategoriaSerializer
 
 class ZdjecieListCreateView(generics.ListCreateAPIView):
-    queryset = Zdjecie.objects.all()
     serializer_class = ZdjecieSerializer
     parser_classes = (MultiPartParser, FormParser, JSONParser)
 
-    # def get_queryset(self):
-    #     queryset = Zdjecie.objects.all()
-    #     uzytkownik_id = self.request.query_params.get('uzytkownik')
-    #     if uzytkownik_id:
-    #         queryset = queryset.filter(uzytkownik_id=uzytkownik_id)
-    #     return queryset
+    def get_queryset(self):
+        queryset = Zdjecie.objects.all()
+        slowo_klucz = self.request.query_params.get('szukaj')
+        data_od = self.request.query_params.get('data_od')
+        data_do = self.request.query_params.get('data_do')
+        kategoria_id = self.request.query_params.get('kategoria')
+
+        if slowo_klucz:
+            queryset = queryset.filter(
+                Q(opis__icontains=slowo_klucz) | Q(nazwa_pliku__icontains=slowo_klucz) | Q(format__icontains=slowo_klucz)
+            )
+        if data_od:
+            queryset = queryset.filter(data_wykonania__gte=data_od)
+        if data_do:
+            queryset = queryset.filter(data_wykonania__lte=data_do)
+        if kategoria_id:
+            try:
+                wybrana_kat = Kategoria.objects.get(id=kategoria_id)
+                wszystkie_ids = wybrana_kat.pobierz_id_z_potomkami()
+                queryset = queryset.filter(zdjeciekategoria__kategoria_id__in=wszystkie_ids)
+            except Kategoria.DoesNotExist:
+                queryset = queryset.none()
+        return queryset
 
 class KategoriaListCreateView(generics.ListCreateAPIView):
     queryset = Kategoria.objects.all()

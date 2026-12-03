@@ -16,13 +16,26 @@ function App() {
     const [rozdzielczosc, setRozdzielczosc] = useState("");
     const [wybraneKategorie, setWybraneKategorie] = useState([]);
 
-    const pobierzDane = async () => {
-        // if (!userId) return;
+    const [nowaKategoriaNazwa, setNowaKategoriaNazwa] = useState("");
+    const [nowaKategoriaNadrzedna, setNowaKategoriaNadrzedna] = useState("");
+
+    const [filtrSlowo, setFiltrSlowo] = useState("");
+    const [filtrDataOd, setFiltrDataOd] = useState("");
+    const [filtrDataDo, setFiltrDataDo] = useState("");
+    const [filtrKategoria, setFiltrKategoria] = useState("");
+
+    const pobierzDane = async (czyReset = false) => {
         try {
-            const resZdjecia = await fetch("http://localhost:8000/api/photos/");
-            // const resZdjecia = await fetch(
-            //     "http://localhost:8000/api/photos/?uzytkownik=" + userId,
-            // );
+            const params = new URLSearchParams();
+            if (!czyReset) {
+                if (filtrSlowo) params.append("szukaj", filtrSlowo);
+                if (filtrDataOd) params.append("data_od", filtrDataOd);
+                if (filtrDataDo) params.append("data_do", filtrDataDo);
+                if (filtrKategoria) params.append("kategoria", filtrKategoria);
+            }
+            const resZdjecia = await fetch(
+                "http://localhost:8000/api/photos/?" + params.toString(),
+            );
             const daneZdjecia = await resZdjecia.json();
             setZdjecia(daneZdjecia);
 
@@ -78,6 +91,39 @@ function App() {
             } else {
                 const blad = await response.json();
                 alert("Błąd zapisu: " + JSON.stringify(blad));
+            }
+        } catch (err) {
+            console.error("Błąd wysyłania:", err);
+        }
+    };
+
+    const obsluzDodawanieKategorii = async (e) => {
+        e.preventDefault();
+        if (!nowaKategoriaNazwa) {
+            alert("Wpisz nazwę nowej kategorii!");
+            return;
+        }
+
+        try {
+            const response = await fetch(
+                "http://localhost:8000/api/kategorie/",
+                {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        nazwa: nowaKategoriaNazwa,
+                        id_kat_nadrz: nowaKategoriaNadrzedna || null,
+                    }),
+                },
+            );
+
+            if (response.ok) {
+                setNowaKategoriaNazwa("");
+                setNowaKategoriaNadrzedna("");
+                pobierzDane();
+            } else {
+                const blad = await response.json();
+                alert("Błąd dodawania kategorii: " + JSON.stringify(blad));
             }
         } catch (err) {
             console.error("Błąd wysyłania:", err);
@@ -226,20 +272,43 @@ function App() {
                     <input
                         type="text"
                         placeholder="Słowo kluczowe w opisie..."
+                        value={filtrSlowo}
+                        onChange={(e) => setFiltrSlowo(e.target.value)}
                     />
-                    <input type="date" /> do <input type="date" />
-                    <select>
-                        {/* <option>Wszystkie kategorie</option> */}
+                    <input
+                        type="date"
+                        value={filtrDataOd}
+                        onChange={(e) => setFiltrDataOd(e.target.value)}
+                    />{" "}
+                    do{" "}
+                    <input
+                        type="date"
+                        value={filtrDataDo}
+                        onChange={(e) => setFiltrDataDo(e.target.value)}
+                    />
+                    <select
+                        value={filtrKategoria}
+                        onChange={(e) => setFiltrKategoria(e.target.value)}
+                    >
                         <option value="">Wszystkie kategorie</option>
                         {kategorie.map((kat) => (
                             <option key={kat.id} value={kat.id}>
-                                {kat.nadrzedna_nazwa
-                                    ? `${kat.nadrzedna_nazwa} → ${kat.nazwa}`
-                                    : kat.nazwa}
+                                {kat.pelna_sciezka}
                             </option>
                         ))}
                     </select>
-                    <button>Filtruj</button>
+                    <button onClick={() => pobierzDane(false)}>Filtruj</button>
+                    <button
+                        onClick={() => {
+                            setFiltrSlowo("");
+                            setFiltrDataOd("");
+                            setFiltrDataDo("");
+                            setFiltrKategoria("");
+                            pobierzDane(true);
+                        }}
+                    >
+                        Wyczyść
+                    </button>
                 </div>
 
                 <div className="galeria">
@@ -316,13 +385,39 @@ function App() {
                         >
                             {kategorie.map((kat) => (
                                 <option key={kat.id} value={kat.id}>
-                                    {kat.nadrzedna_nazwa
-                                        ? `${kat.nadrzedna_nazwa} → ${kat.nazwa}`
-                                        : kat.nazwa}
+                                    {kat.pelna_sciezka}
                                 </option>
                             ))}
                         </select>
                         <button type="submit">Zapisz zdjęcie</button>
+                    </form>
+                    <h3>Dodaj nową kategorię</h3>
+                    <form
+                        className="formularz"
+                        onSubmit={obsluzDodawanieKategorii}
+                    >
+                        <input
+                            type="text"
+                            placeholder="Nazwa nowej kategorii"
+                            value={nowaKategoriaNazwa}
+                            onChange={(e) =>
+                                setNowaKategoriaNazwa(e.target.value)
+                            }
+                        />
+                        <select
+                            value={nowaKategoriaNadrzedna}
+                            onChange={(e) =>
+                                setNowaKategoriaNadrzedna(e.target.value)
+                            }
+                        >
+                            <option value="">Brak kategorii nadrzędnej</option>
+                            {kategorie.map((kat) => (
+                                <option key={kat.id} value={kat.id}>
+                                    {kat.pelna_sciezka}
+                                </option>
+                            ))}
+                        </select>
+                        <button type="submit">Utwórz kategorię</button>
                     </form>
                 </div>
             )}

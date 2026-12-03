@@ -36,8 +36,7 @@ class ZdjecieSerializer(serializers.ModelSerializer):
         return zdjecie
 
 class KategoriaSerializer(serializers.ModelSerializer):
-    nadrzedna_nazwa = serializers.CharField(source='id_kat_nadrz.nazwa', read_only=True)
-
+    pelna_sciezka = serializers.CharField(read_only=True)
     class Meta:
         model = Kategoria
-        fields = ['id', 'nazwa', 'id_kat_nadrz', 'nadrzedna_nazwa']
+        fields = ['id', 'nazwa', 'id_kat_nadrz', 'pelna_sciezka']
