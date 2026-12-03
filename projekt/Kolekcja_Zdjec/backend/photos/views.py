@@ -11,15 +11,16 @@ from .models import Zdjecie, Kategoria
 from .serializers import ZdjecieSerializer, KategoriaSerializer
 
 class ZdjecieListCreateView(generics.ListCreateAPIView):
+    queryset = Zdjecie.objects.all()
     serializer_class = ZdjecieSerializer
     parser_classes = (MultiPartParser, FormParser, JSONParser)
 
-    def get_queryset(self):
-        queryset = Zdjecie.objects.all()
-        uzytkownik_id = self.request.query_params.get('uzytkownik')
-        if uzytkownik_id:
-            queryset = queryset.filter(uzytkownik_id=uzytkownik_id)
-        return queryset
+    # def get_queryset(self):
+    #     queryset = Zdjecie.objects.all()
+    #     uzytkownik_id = self.request.query_params.get('uzytkownik')
+    #     if uzytkownik_id:
+    #         queryset = queryset.filter(uzytkownik_id=uzytkownik_id)
+    #     return queryset
 
 class KategoriaListCreateView(generics.ListCreateAPIView):
     queryset = Kategoria.objects.all()

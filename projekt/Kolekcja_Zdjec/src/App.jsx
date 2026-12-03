@@ -17,11 +17,12 @@ function App() {
     const [wybraneKategorie, setWybraneKategorie] = useState([]);
 
     const pobierzDane = async () => {
-        if (!userId) return;
+        // if (!userId) return;
         try {
-            const resZdjecia = await fetch(
-                "http://localhost:8000/api/photos/?uzytkownik=" + userId,
-            );
+            const resZdjecia = await fetch("http://localhost:8000/api/photos/");
+            // const resZdjecia = await fetch(
+            //     "http://localhost:8000/api/photos/?uzytkownik=" + userId,
+            // );
             const daneZdjecia = await resZdjecia.json();
             setZdjecia(daneZdjecia);
 
@@ -36,10 +37,10 @@ function App() {
     };
 
     useEffect(() => {
-        if (czyZalogowany && userId) {
+        if (czyZalogowany) {
             pobierzDane();
         }
-    }, [czyZalogowany, userId]);
+    }, [czyZalogowany]);
 
     const obsluzDodawanieZdjecia = async (e) => {
         e.preventDefault();
@@ -187,7 +188,7 @@ function App() {
                             setCzyZalogowany(false);
                             setUserId(null);
                             setHaslo("");
-                            setZdjecia([]);
+                            // setZdjecia([]);
                         }}
                     >
                         Wyloguj
