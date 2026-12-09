@@ -8,20 +8,32 @@ from rest_framework.views import APIView
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.response import Response
 
-from .models import Zdjecie, Kategoria
-from .serializers import ZdjecieSerializer, KategoriaSerializer
+from .models import Zdjecie, Kategoria, Album
+from .serializers import ZdjecieSerializer, KategoriaSerializer, AlbumSerializer
 
 class ZdjecieListCreateView(generics.ListCreateAPIView):
     serializer_class = ZdjecieSerializer
     parser_classes = (MultiPartParser, FormParser, JSONParser)
 
     def get_queryset(self):
-        queryset = Zdjecie.objects.all()
+        queryset = Zdjecie.objects.all().distinct()
+
+        
+        user_id = self.request.query_params.get('uzytkownik')
+        if user_id:
+            queryset = queryset.filter(
+                Q(uzytkownik_id=user_id) |
+                Q(albumzdjecie__isnull=True) |
+                Q(albumzdjecie__album__uzytkownik_id=user_id) |
+                Q(albumzdjecie__album__albumuzytkownik__uzytkownik_id=user_id)
+            )
+
         slowo_klucz = self.request.query_params.get('szukaj')
         data_od = self.request.query_params.get('data_od')
         data_do = self.request.query_params.get('data_do')
         kategoria_id = self.request.query_params.get('kategoria')
-
+        album_id = self.request.query_params.get('album')
+        
         if slowo_klucz:
             queryset = queryset.filter(
                 Q(opis__icontains=slowo_klucz) | Q(nazwa_pliku__icontains=slowo_klucz) | Q(format__icontains=slowo_klucz)
@@ -37,11 +49,34 @@ class ZdjecieListCreateView(generics.ListCreateAPIView):
                 queryset = queryset.filter(zdjeciekategoria__kategoria_id__in=wszystkie_ids)
             except Kategoria.DoesNotExist:
                 queryset = queryset.none()
+        if album_id:
+            queryset = queryset.filter(albumzdjecie__album_id=album_id)
+
         return queryset
 
 class KategoriaListCreateView(generics.ListCreateAPIView):
     queryset = Kategoria.objects.all()
     serializer_class = KategoriaSerializer
+
+
+class AlbumListCreateView(generics.ListCreateAPIView):
+    serializer_class = AlbumSerializer
+
+    def get_queryset(self):
+        queryset = Album.objects.all().distinct()
+        user_id = self.request.query_params.get('uzytkownik')
+        if user_id:
+            queryset = queryset.filter(
+                Q(uzytkownik_id=user_id) | Q(albumuzytkownik__uzytkownik_id=user_id)
+            )
+        return queryset
+
+
+class UzytkownicyListView(APIView):
+    def get(self, request):
+        users = User.objects.all().values('id', 'username')
+        return Response(list(users))
+
 
 class RejestracjaView(APIView):
     def post(self, request):

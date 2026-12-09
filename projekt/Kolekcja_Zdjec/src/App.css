@@ -170,3 +170,56 @@ th {
 .przycisk-raport {
     margin-top: 15px;
 }
+
+.drzewo-box {
+    width: 100%;
+}
+
+.modal-tlo {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(0, 0, 0, 0.82);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+    padding: 20px;
+    box-sizing: border-box;
+}
+
+.modal-okno {
+    display: flex;
+    width: 92vw;
+    height: 88vh;
+    background: #1a1d20;
+    color: #f1f1f1;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.modal-lewa {
+    flex: 2.5;
+    background: #0d0f10;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 15px;
+}
+
+.modal-lewa img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}
+
+.modal-prawa {
+    flex: 1;
+    padding: 20px;
+    overflow-y: auto;
+    border-left: 1px solid var(--border);
+    text-align: left;
+}

@@ -1,11 +1,123 @@
 import { useState, useEffect } from "react";
 import "./App.css";
 
+function DrzewoKategorii({
+    kategorie,
+    rodzicId = null,
+    wybraneIds = [],
+    onWybierz,
+    trybMulti = false,
+}) {
+    const [rozwiniete, setRozwiniete] = useState({});
+
+    const dzieci = kategorie.filter((k) => k.id_kat_nadrz === rodzicId);
+    if (dzieci.length === 0) return null;
+
+    const przelaczRozwiniecie = (id, e) => {
+        e.stopPropagation();
+        setRozwiniete((prev) => ({ ...prev, [id]: !prev[id] }));
+    };
+
+    return (
+        <ul
+            style={{
+                listStyle: "none",
+                paddingLeft: rodzicId ? "18px" : "0",
+                margin: "4px 0",
+            }}
+        >
+            {dzieci.map((kat) => {
+                const maDzieci = kategorie.some(
+                    (k) => k.id_kat_nadrz === kat.id,
+                );
+                const czyOtwarte = !!rozwiniete[kat.id];
+                const czyWybrana =
+                    wybraneIds.includes(String(kat.id)) ||
+                    wybraneIds.includes(kat.id);
+
+                return (
+                    <li key={kat.id} style={{ margin: "3px 0" }}>
+                        <div
+                            style={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: "6px",
+                            }}
+                        >
+                            {/* Przycisk rozwijania (+ / -) */}
+                            {maDzieci ? (
+                                <span
+                                    onClick={(e) =>
+                                        przelaczRozwiniecie(kat.id, e)
+                                    }
+                                    style={{
+                                        cursor: "pointer",
+                                        userSelect: "none",
+                                        width: "16px",
+                                        display: "inline-block",
+                                        textAlign: "center",
+                                        fontWeight: "bold",
+                                    }}
+                                >
+                                    {czyOtwarte ? "-" : "+"}
+                                </span>
+                            ) : (
+                                <span
+                                    style={{
+                                        width: "16px",
+                                        display: "inline-block",
+                                    }}
+                                />
+                            )}
+
+                            {trybMulti && (
+                                <input
+                                    type="checkbox"
+                                    checked={czyWybrana}
+                                    onChange={() => onWybierz(kat.id)}
+                                />
+                            )}
+
+                            {/* Nazwa kategorii */}
+                            <span
+                                onClick={() => onWybierz(kat.id)}
+                                style={{
+                                    cursor: "pointer",
+                                    padding: "2px 6px",
+                                    borderRadius: "4px",
+                                    backgroundColor:
+                                        !trybMulti && czyWybrana
+                                            ? "#2a7b76"
+                                            : "transparent",
+                                }}
+                            >
+                                {kat.nazwa}
+                            </span>
+                        </div>
+
+                        {/* Rekurencyjne wywołanie dla podkategorii */}
+                        {maDzieci && czyOtwarte && (
+                            <DrzewoKategorii
+                                kategorie={kategorie}
+                                rodzicId={kat.id}
+                                wybraneIds={wybraneIds}
+                                onWybierz={onWybierz}
+                                trybMulti={trybMulti}
+                            />
+                        )}
+                    </li>
+                );
+            })}
+        </ul>
+    );
+}
+
 function App() {
     const [czyZalogowany, setCzyZalogowany] = useState(false);
     const [loginUzytkownika, setLoginUzytkownika] = useState("");
     const [haslo, setHaslo] = useState("");
     const [aktywnyEkran, setAktywnyEkran] = useState("dodaj");
+    const [podgladZdjecia, setPodgladZdjecia] = useState(null);
 
     const [userId, setUserId] = useState(null);
     const [zdjecia, setZdjecia] = useState([]);
@@ -19,6 +131,14 @@ function App() {
     const [nowaKategoriaNazwa, setNowaKategoriaNazwa] = useState("");
     const [nowaKategoriaNadrzedna, setNowaKategoriaNadrzedna] = useState("");
 
+    const [albumy, setAlbumy] = useState([]);
+    const [uzytkownicy, setUzytkownicy] = useState([]);
+    const [filtrAlbum, setFiltrAlbum] = useState("");
+
+    const [wybraneAlbumy, setWybraneAlbumy] = useState([]);
+    const [nowyAlbumNazwa, setNowyAlbumNazwa] = useState("");
+    const [nowyAlbumUdostepnieni, setNowyAlbumUdostepnieni] = useState([]);
+
     const [filtrSlowo, setFiltrSlowo] = useState("");
     const [filtrDataOd, setFiltrDataOd] = useState("");
     const [filtrDataDo, setFiltrDataDo] = useState("");
@@ -27,11 +147,14 @@ function App() {
     const pobierzDane = async (czyReset = false) => {
         try {
             const params = new URLSearchParams();
+            if (userId) params.append("uzytkownik", userId);
+
             if (!czyReset) {
                 if (filtrSlowo) params.append("szukaj", filtrSlowo);
                 if (filtrDataOd) params.append("data_od", filtrDataOd);
                 if (filtrDataDo) params.append("data_do", filtrDataDo);
                 if (filtrKategoria) params.append("kategoria", filtrKategoria);
+                if (filtrAlbum) params.append("album", filtrAlbum);
             }
             const resZdjecia = await fetch(
                 "http://localhost:8000/api/photos/?" + params.toString(),
@@ -44,6 +167,17 @@ function App() {
                 const daneKat = await resKat.json();
                 setKategorie(daneKat);
             }
+
+            if (userId) {
+                const resAlb = await fetch(
+                    "http://localhost:8000/api/albumy/?uzytkownik=" + userId,
+                );
+                if (resAlb.ok) setAlbumy(await resAlb.json());
+            }
+            const resUsers = await fetch(
+                "http://localhost:8000/api/uzytkownicy/",
+            );
+            if (resUsers.ok) setUzytkownicy(await resUsers.json());
         } catch (err) {
             console.error("Błąd połączenia z API:", err);
         }
@@ -53,7 +187,7 @@ function App() {
         if (czyZalogowany) {
             pobierzDane();
         }
-    }, [czyZalogowany]);
+    }, [czyZalogowany, userId]);
 
     const obsluzDodawanieZdjecia = async (e) => {
         e.preventDefault();
@@ -74,6 +208,16 @@ function App() {
             formData.append("kategorie", katId);
         });
 
+        wybraneAlbumy.forEach((albId) => {
+            formData.append("albumy", albId);
+        });
+        if (nowyAlbumNazwa.trim()) {
+            formData.append("nowy_album_nazwa", nowyAlbumNazwa);
+            nowyAlbumUdostepnieni.forEach((uid) => {
+                formData.append("nowy_album_udostepnieni", uid);
+            });
+        }
+
         try {
             const response = await fetch("http://localhost:8000/api/photos/", {
                 method: "POST",
@@ -86,6 +230,9 @@ function App() {
                 setDataWykonania("");
                 setRozdzielczosc("");
                 setWybraneKategorie([]);
+                setWybraneAlbumy([]);
+                setNowyAlbumNazwa("");
+                setNowyAlbumUdostepnieni([]);
                 e.target.reset();
                 pobierzDane();
             } else {
@@ -287,16 +434,39 @@ function App() {
                         onChange={(e) => setFiltrDataDo(e.target.value)}
                     />
                     <select
-                        value={filtrKategoria}
-                        onChange={(e) => setFiltrKategoria(e.target.value)}
+                        value={filtrAlbum}
+                        onChange={(e) => setFiltrAlbum(e.target.value)}
                     >
-                        <option value="">Wszystkie kategorie</option>
-                        {kategorie.map((kat) => (
-                            <option key={kat.id} value={kat.id}>
-                                {kat.pelna_sciezka}
+                        <option value="">Wszystkie albumy</option>
+                        {albumy.map((alb) => (
+                            <option key={alb.id} value={alb.id}>
+                                {alb.nazwa} (wł. {alb.wlasciciel_nazwa})
                             </option>
                         ))}
                     </select>
+                    <div className="drzewo-box">
+                        <div
+                            onClick={() => setFiltrKategoria("")}
+                            style={{
+                                cursor: "pointer",
+                                padding: "2px 6px",
+                                backgroundColor:
+                                    filtrKategoria === ""
+                                        ? "#2a7b76"
+                                        : "transparent",
+                                borderRadius: "4px",
+                                display: "inline-block",
+                            }}
+                        >
+                            Wszystkie kategorie
+                        </div>
+                        <DrzewoKategorii
+                            kategorie={kategorie}
+                            wybraneIds={filtrKategoria ? [filtrKategoria] : []}
+                            onWybierz={(id) => setFiltrKategoria(String(id))}
+                            trybMulti={false}
+                        />
+                    </div>
                     <button onClick={() => pobierzDane(false)}>Filtruj</button>
                     <button
                         onClick={() => {
@@ -304,6 +474,7 @@ function App() {
                             setFiltrDataOd("");
                             setFiltrDataDo("");
                             setFiltrKategoria("");
+                            setFiltrAlbum("");
                             pobierzDane(true);
                         }}
                     >
@@ -313,8 +484,16 @@ function App() {
 
                 <div className="galeria">
                     {zdjecia.map((zdj) => (
-                        <div key={zdj.id} className="karta">
-                            <img src={zdj.image} alt={zdj.nazwa_pliku} />
+                        <div
+                            key={zdj.id}
+                            className="karta"
+                            onClick={() => setPodgladZdjecia(zdj)}
+                            style={{ cursor: "pointer" }}
+                        >
+                            <img
+                                src={zdj.miniatura || zdj.image}
+                                alt={zdj.nazwa_pliku}
+                            />
                             <h4>
                                 {zdj.nazwa_pliku}
                                 {zdj.format}
@@ -330,6 +509,14 @@ function App() {
                                     .map((k) => k.nazwa)
                                     .join(", ")}
                             </p>
+                            {zdj.przypisane_albumy?.length > 0 && (
+                                <p className="info">
+                                    Albumy:{" "}
+                                    {zdj.przypisane_albumy
+                                        .map((a) => a.nazwa)
+                                        .join(", ")}
+                                </p>
+                            )}
                         </div>
                     ))}
                 </div>
@@ -362,33 +549,125 @@ function App() {
                             value={dataWykonania}
                             onChange={(e) => setDataWykonania(e.target.value)}
                         />
-                        {/* <input
-                            type="text"
-                            placeholder="Rozdzielczość"
-                            value={rozdzielczosc}
-                            onChange={(e) => setRozdzielczosc(e.target.value)}
-                        /> */}
+                        <label>Kategorie:</label>
+                        <div className="drzewo-box">
+                            <DrzewoKategorii
+                                kategorie={kategorie}
+                                wybraneIds={wybraneKategorie}
+                                onWybierz={(id) => {
+                                    const idStr = String(id);
+                                    setWybraneKategorie((prev) =>
+                                        prev.includes(idStr)
+                                            ? prev.filter(
+                                                  (item) => item !== idStr,
+                                              )
+                                            : [...prev, idStr],
+                                    );
+                                }}
+                                trybMulti={true}
+                            />
+                        </div>
                         <label>
-                            Kategorie (przytrzymaj Ctrl, aby wybrać kilka):
+                            Dodaj do istniejących albumów (opcjonalnie):
                         </label>
-                        <select
-                            multiple
-                            value={wybraneKategorie}
-                            onChange={(e) =>
-                                setWybraneKategorie(
-                                    Array.from(
-                                        e.target.selectedOptions,
-                                        (opt) => opt.value,
-                                    ),
-                                )
-                            }
-                        >
-                            {kategorie.map((kat) => (
-                                <option key={kat.id} value={kat.id}>
-                                    {kat.pelna_sciezka}
-                                </option>
-                            ))}
-                        </select>
+                        <div className="drzewo-box">
+                            {albumy.length === 0 && (
+                                <span className="info">
+                                    Brak dostępnych albumów
+                                </span>
+                            )}
+                            {albumy.map((alb) => {
+                                const idStr = String(alb.id);
+                                return (
+                                    <div
+                                        key={alb.id}
+                                        style={{ margin: "3px 0" }}
+                                    >
+                                        <label style={{ cursor: "pointer" }}>
+                                            <input
+                                                type="checkbox"
+                                                checked={wybraneAlbumy.includes(
+                                                    idStr,
+                                                )}
+                                                onChange={() =>
+                                                    setWybraneAlbumy((prev) =>
+                                                        prev.includes(idStr)
+                                                            ? prev.filter(
+                                                                  (item) =>
+                                                                      item !==
+                                                                      idStr,
+                                                              )
+                                                            : [...prev, idStr],
+                                                    )
+                                                }
+                                            />{" "}
+                                            {alb.nazwa} (właściciel:{" "}
+                                            {alb.wlasciciel_nazwa})
+                                        </label>
+                                    </div>
+                                );
+                            })}
+                        </div>
+
+                        <label>Lub utwórz nowy album i udostępnij:</label>
+                        <input
+                            type="text"
+                            placeholder="Nazwa nowego albumu (opcjonalnie)"
+                            value={nowyAlbumNazwa}
+                            onChange={(e) => setNowyAlbumNazwa(e.target.value)}
+                        />
+                        {nowyAlbumNazwa.trim() !== "" && (
+                            <div className="drzewo-box">
+                                <div className="info">
+                                    Udostępnij ten album użytkownikom:
+                                </div>
+                                {uzytkownicy
+                                    .filter((u) => u.id !== userId)
+                                    .map((u) => {
+                                        const uidStr = String(u.id);
+                                        return (
+                                            <div
+                                                key={u.id}
+                                                style={{ margin: "3px 0" }}
+                                            >
+                                                <label
+                                                    style={{
+                                                        cursor: "pointer",
+                                                    }}
+                                                >
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={nowyAlbumUdostepnieni.includes(
+                                                            uidStr,
+                                                        )}
+                                                        onChange={() =>
+                                                            setNowyAlbumUdostepnieni(
+                                                                (prev) =>
+                                                                    prev.includes(
+                                                                        uidStr,
+                                                                    )
+                                                                        ? prev.filter(
+                                                                              (
+                                                                                  item,
+                                                                              ) =>
+                                                                                  item !==
+                                                                                  uidStr,
+                                                                          )
+                                                                        : [
+                                                                              ...prev,
+                                                                              uidStr,
+                                                                          ],
+                                                            )
+                                                        }
+                                                    />{" "}
+                                                    {u.username}
+                                                </label>
+                                            </div>
+                                        );
+                                    })}
+                            </div>
+                        )}
+
                         <button type="submit">Zapisz zdjęcie</button>
                     </form>
                     <h3>Dodaj nową kategorię</h3>
@@ -459,6 +738,109 @@ function App() {
                         </tbody>
                     </table>
                     <button className="przycisk-raport">Zapisz Raport</button>
+                </div>
+            )}
+
+            {podgladZdjecia && (
+                <div
+                    className="modal-tlo"
+                    onClick={() => setPodgladZdjecia(null)}
+                >
+                    <div
+                        className="modal-okno"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="modal-lewa">
+                            <img
+                                src={podgladZdjecia.image}
+                                alt={podgladZdjecia.nazwa_pliku}
+                            />
+                        </div>
+
+                        <div className="modal-prawa">
+                            <div
+                                style={{
+                                    display: "flex",
+                                    justifyContent: "space-between",
+                                    alignItems: "center",
+                                }}
+                            >
+                                <h3>
+                                    {podgladZdjecia.nazwa_pliku}
+                                    {podgladZdjecia.format}
+                                </h3>
+                                <button onClick={() => setPodgladZdjecia(null)}>
+                                    ✕
+                                </button>
+                            </div>
+
+                            <p>
+                                <strong>Opis:</strong>{" "}
+                                {podgladZdjecia.opis || "Brak opisu"}
+                            </p>
+                            <p>
+                                <strong>Data wykonania:</strong>{" "}
+                                {podgladZdjecia.data_wykonania || "Brak"}
+                            </p>
+                            <p>
+                                <strong>Rozdzielczość:</strong>{" "}
+                                {podgladZdjecia.rozdzielczosc}
+                            </p>
+                            <p>
+                                <strong>Rozmiar pliku:</strong>{" "}
+                                {podgladZdjecia.rozmiar} KB
+                            </p>
+                            <p>
+                                <strong>Kategorie:</strong>{" "}
+                                {podgladZdjecia.przypisane_kategorie?.length > 0
+                                    ? podgladZdjecia.przypisane_kategorie
+                                          .map((k) => k.nazwa)
+                                          .join(", ")
+                                    : "Brak"}
+                            </p>
+                            <p>
+                                <strong>Albumy:</strong>{" "}
+                                {podgladZdjecia.przypisane_albumy?.length > 0
+                                    ? podgladZdjecia.przypisane_albumy
+                                          .map((a) => a.nazwa)
+                                          .join(", ")
+                                    : "Brak"}
+                            </p>
+
+                            <hr
+                                style={{
+                                    margin: "12px 0",
+                                    borderColor: "var(--border)",
+                                }}
+                            />
+                            <h4>Metadane EXIF</h4>
+                            {podgladZdjecia.exif &&
+                            Object.keys(podgladZdjecia.exif).length > 0 ? (
+                                <ul
+                                    style={{
+                                        paddingLeft: "18px",
+                                        fontSize: "14px",
+                                    }}
+                                >
+                                    {Object.entries(podgladZdjecia.exif).map(
+                                        ([klucz, wartosc]) => (
+                                            <li
+                                                key={klucz}
+                                                style={{ marginBottom: "4px" }}
+                                            >
+                                                <strong>{klucz}:</strong>{" "}
+                                                {wartosc}
+                                            </li>
+                                        ),
+                                    )}
+                                </ul>
+                            ) : (
+                                <p className="info">
+                                    Brak metadanych EXIF w tym pliku.
+                                </p>
+                            )}
+                        </div>
+                    </div>
                 </div>
             )}
         </div>

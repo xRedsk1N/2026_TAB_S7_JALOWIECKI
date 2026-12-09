@@ -8,6 +8,8 @@
 from django.db import models
 from django.contrib.auth.models import User
 from PIL import Image
+from io import BytesIO
+from django.core.files.base import ContentFile
 import os
 
 class Nosnik(models.Model):
@@ -79,8 +81,17 @@ class Zdjecie(models.Model):
             try:
                 img = Image.open(self.image)
                 self.rozdzielczosc = f"{img.width}x{img.height}"
-            except Exception:
-                pass
+                thumb = img.copy()
+                if thumb.mode in ("RGBA", "P"):
+                    thumb = thumb.convert("RGB")
+                thumb.thumbnail((300, 300))
+
+                thumb_io = BytesIO()
+                thumb.save(thumb_io, format="JPEG", quality=80)
+                thumb_name = f"thumb_{name}.jpg"
+                self.miniatura.save(thumb_name, ContentFile(thumb_io.getvalue()), save=False)
+            except Exception as e:
+                print("Błąd przetwarzania obrazu/miniatury:", e)
 
         super().save(*args, **kwargs)
         
@@ -117,3 +128,12 @@ class AlbumZdjecie(models.Model):
         managed = False
         db_table = 'album_zdjecie'
         unique_together = (('album', 'zdjecie'),)
+
+class AlbumUzytkownik(models.Model):
+    album = models.ForeignKey(Album, models.DB_CASCADE, blank=True, null=True)
+    uzytkownik = models.ForeignKey(User, models.DB_CASCADE, blank=True, null=True)
+
+    class Meta:
+        managed = False
+        db_table = 'album_uzytkownik'
+        unique_together = (('album', 'uzytkownik'),)
